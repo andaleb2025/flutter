@@ -676,8 +676,8 @@ abstract class ScrollPosition extends ViewportOffset with ScrollMetrics {
         scheduleMicrotask(didUpdateScrollMetrics);
         _haveScheduledUpdateNotification = true;
       }
-      _lastMetrics = copyWith();
     }
+    _lastMetrics = copyWith();
     return true;
   }
 

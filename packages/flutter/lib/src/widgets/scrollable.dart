@@ -34,7 +34,6 @@ import 'scroll_activity.dart';
 import 'scroll_configuration.dart';
 import 'scroll_context.dart';
 import 'scroll_controller.dart';
-import 'scroll_notification.dart';
 import 'scroll_physics.dart';
 import 'scroll_position.dart';
 import 'scrollable_helpers.dart';
@@ -982,7 +981,7 @@ class ScrollableState extends State<Scrollable>
     }
   }
 
-  bool _handleScrollMetricsNotification(ViewportNotificationMixin notification) {
+  bool _handleScrollMetricsNotification(ScrollMetricsNotification notification) {
     if (notification.depth == 0) {
       final RenderObject? scrollSemanticsRenderObject = _scrollSemanticsKey.currentContext
           ?.findRenderObject();
@@ -1044,7 +1043,7 @@ class ScrollableState extends State<Scrollable>
     );
 
     if (!widget.excludeFromSemantics) {
-      result = NotificationListener<ViewportNotificationMixin>(
+      result = NotificationListener<ScrollMetricsNotification>(
         onNotification: _handleScrollMetricsNotification,
         child: _ScrollSemantics(
           key: _scrollSemanticsKey,
