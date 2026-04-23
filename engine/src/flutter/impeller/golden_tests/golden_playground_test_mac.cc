@@ -166,6 +166,9 @@ void GoldenPlaygroundTest::SetUp() {
   switches.flags.antialiased_lines =
       test_name.find("ExperimentAntialiasLines_") != std::string::npos;
   switch (GetParam()) {
+    case PlaygroundBackend::kMetalSDF:
+      switches.flags.use_sdfs = true;
+      [[fallthrough]];
     case PlaygroundBackend::kMetal:
       if (!DoesSupportWideGamutTests()) {
         GTEST_SKIP()
@@ -320,6 +323,10 @@ Scalar GoldenPlaygroundTest::GetSecondsElapsed() const {
 
 ISize GoldenPlaygroundTest::GetWindowSize() const {
   return pimpl_->window_size;
+}
+
+IRect GoldenPlaygroundTest::GetWindowBounds() const {
+  return IRect::MakeSize(pimpl_->window_size);
 }
 
 void GoldenPlaygroundTest::GoldenPlaygroundTest::SetWindowSize(ISize size) {
