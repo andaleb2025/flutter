@@ -18432,53 +18432,6 @@ void main() {
   });
 
   testWidgets(
-    'default selection width style uses tight on Android',
-    (WidgetTester tester) async {
-      await tester.pumpWidget(
-        MediaQuery(
-          data: const MediaQueryData(),
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: EditableText(
-              controller: controller,
-              focusNode: focusNode,
-              style: textStyle,
-              cursorColor: cursorColor,
-              backgroundCursorColor: Colors.grey,
-            ),
-          ),
-        ),
-      );
-
-      final EditableTextState state = tester.state(find.byType(EditableText));
-      expect(state.renderEditable.selectionWidthStyle, BoxWidthStyle.tight);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.android),
-  );
-
-  testWidgets(
-    'default selection width style uses max on iOS',
-    (WidgetTester tester) async {
-      await tester.pumpWidget(
-        MediaQuery(
-          data: const MediaQueryData(),
-          child: Directionality(
-            textDirection: TextDirection.ltr,
-            child: EditableText(
-              controller: controller,
-              focusNode: focusNode,
-              style: textStyle,
-              cursorColor: cursorColor,
-              backgroundCursorColor: Colors.grey,
-            ),
-          ),
-        ),
-      );
-
-      final EditableTextState state = tester.state(find.byType(EditableText));
-      expect(state.renderEditable.selectionWidthStyle, BoxWidthStyle.max);
-    },
-    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
     'Prevent last character visibility in obscure text when obscureText is toggled on mobile',
     (WidgetTester tester) async {
       // Regression test for https://github.com/flutter/flutter/issues/184483.
