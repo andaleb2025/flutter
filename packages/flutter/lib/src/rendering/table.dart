@@ -32,7 +32,7 @@ class TableCellParentData extends BoxParentData {
   int get colSpan => _colSpan;
   int _colSpan = 1;
   set colSpan(int value) {
-    assert(value == 0 || value >= 1, 'colSpan must be 0 (hidden) or >= 1, got $value.');
+    assert(value >= 0, 'colSpan must be 0 (hidden) or >= 1, got $value.');
     _colSpan = value;
   }
 
@@ -43,7 +43,7 @@ class TableCellParentData extends BoxParentData {
   int get rowSpan => _rowSpan;
   int _rowSpan = 1;
   set rowSpan(int value) {
-    assert(value == 0 || value >= 1, 'rowSpan must be 0 (hidden) or >= 1, got $value.');
+    assert(value >= 1, 'rowSpan must be 0 (hidden) or >= 1, got $value.');
     _rowSpan = value;
   }
 
