@@ -34,6 +34,20 @@ void main() {
     });
   });
 
+  const kWhichSysctlCommand = FakeCommand(command: <String>['which', 'sysctl']);
+
+  // x64 host.
+  const kx64CheckCommand = FakeCommand(
+    command: <String>['sysctl', 'hw.optional.arm64'],
+    exitCode: 1,
+  );
+
+  // ARM host.
+  const kARMCheckCommand = FakeCommand(
+    command: <String>['sysctl', 'hw.optional.arm64'],
+    stdout: 'hw.optional.arm64: 1',
+  );
+
   const kResolvePackagesCommandList = <String>[
     'xcrun',
     'xcodebuild',
@@ -41,16 +55,6 @@ void main() {
     '/build/ios/SourcePackages',
     '-resolvePackageDependencies',
   ];
-
-  const kWhichSysctlCommand = FakeCommand(
-    command: <String>['which', 'sysctl'],
-    stdout: '/usr/sbin/sysctl',
-  );
-
-  const kARMCheckCommand = FakeCommand(
-    command: <String>['sysctl', 'hw.optional.arm64'],
-    stdout: '0',
-  );
 
   const kFindProcessResolvePackagesCommand = FakeCommand(
     command: <String>['pgrep', '-n', '-f', ...kResolvePackagesCommandList],
@@ -84,7 +88,7 @@ void main() {
     () {
       fakeProcessManager.addCommands(const <FakeCommand>[
         kWhichSysctlCommand,
-        kARMCheckCommand,
+        kx64CheckCommand,
         FakeCommand(
           command: <String>['xcrun', 'xcodebuild', '-version'],
           stdout:
@@ -102,8 +106,8 @@ void main() {
 
   testWithoutContext('xcodebuild versionText returns null when xcodebuild is not installed', () {
     fakeProcessManager.addCommands(const <FakeCommand>[
-      FakeCommand(command: <String>['which', 'sysctl'], stdout: '/usr/sbin/sysctl'),
-      FakeCommand(command: <String>['sysctl', 'hw.optional.arm64'], stdout: '0'),
+      kWhichSysctlCommand,
+      kx64CheckCommand,
       FakeCommand(
         command: <String>['xcrun', 'xcodebuild', '-version'],
         exception: ProcessException(xcodebuild, <String>['-version']),
@@ -115,8 +119,8 @@ void main() {
 
   testWithoutContext('xcodebuild versionText returns formatted version text', () {
     fakeProcessManager.addCommands(const <FakeCommand>[
-      FakeCommand(command: <String>['which', 'sysctl'], stdout: '/usr/sbin/sysctl'),
-      FakeCommand(command: <String>['sysctl', 'hw.optional.arm64'], stdout: '0'),
+      kWhichSysctlCommand,
+      kx64CheckCommand,
       FakeCommand(
         command: <String>['xcrun', 'xcodebuild', '-version'],
         stdout: 'Xcode 8.3.3\nBuild version 8E3004b',
@@ -132,7 +136,7 @@ void main() {
     () {
       fakeProcessManager.addCommands(const <FakeCommand>[
         kWhichSysctlCommand,
-        kARMCheckCommand,
+        kx64CheckCommand,
         FakeCommand(
           command: <String>['xcrun', 'xcodebuild', '-version'],
           stdout: 'Xcode Ultra5000\nBuild version 8E3004b',
@@ -146,8 +150,8 @@ void main() {
 
   testWithoutContext('xcodebuild version parts can be parsed', () {
     fakeProcessManager.addCommands(const <FakeCommand>[
-      FakeCommand(command: <String>['which', 'sysctl'], stdout: '/usr/sbin/sysctl'),
-      FakeCommand(command: <String>['sysctl', 'hw.optional.arm64'], stdout: '0'),
+      kWhichSysctlCommand,
+      kx64CheckCommand,
       FakeCommand(
         command: <String>['xcrun', 'xcodebuild', '-version'],
         stdout: 'Xcode 11.4.1\nBuild version 11N111s',
@@ -161,8 +165,8 @@ void main() {
 
   testWithoutContext('xcodebuild minor and patch version default to 0', () {
     fakeProcessManager.addCommands(const <FakeCommand>[
-      FakeCommand(command: <String>['which', 'sysctl'], stdout: '/usr/sbin/sysctl'),
-      FakeCommand(command: <String>['sysctl', 'hw.optional.arm64'], stdout: '0'),
+      kWhichSysctlCommand,
+      kx64CheckCommand,
       FakeCommand(
         command: <String>['xcrun', 'xcodebuild', '-version'],
         stdout: 'Xcode 11\nBuild version 11N111s',
@@ -175,8 +179,8 @@ void main() {
 
   testWithoutContext('xcodebuild version parts is null when version has unexpected format', () {
     fakeProcessManager.addCommands(const <FakeCommand>[
-      FakeCommand(command: <String>['which', 'sysctl'], stdout: '/usr/sbin/sysctl'),
-      FakeCommand(command: <String>['sysctl', 'hw.optional.arm64'], stdout: '0'),
+      kWhichSysctlCommand,
+      kx64CheckCommand,
       FakeCommand(
         command: <String>['xcrun', 'xcodebuild', '-version'],
         stdout: 'Xcode Ultra5000\nBuild version 8E3004b',
@@ -211,8 +215,8 @@ void main() {
 
   testWithoutContext('xcodebuild isInstalled is false when Xcode is not fully installed', () {
     fakeProcessManager.addCommands(const <FakeCommand>[
-      FakeCommand(command: <String>['which', 'sysctl'], stdout: '/usr/sbin/sysctl'),
-      FakeCommand(command: <String>['sysctl', 'hw.optional.arm64'], stdout: '0'),
+      kWhichSysctlCommand,
+      kx64CheckCommand,
       FakeCommand(
         command: <String>['xcrun', 'xcodebuild', '-version'],
         stdout:
@@ -229,8 +233,8 @@ void main() {
 
   testWithoutContext('xcodebuild isInstalled is false when version has unexpected format', () {
     fakeProcessManager.addCommands(const <FakeCommand>[
-      FakeCommand(command: <String>['which', 'sysctl'], stdout: '/usr/sbin/sysctl'),
-      FakeCommand(command: <String>['sysctl', 'hw.optional.arm64'], stdout: '0'),
+      kWhichSysctlCommand,
+      kx64CheckCommand,
       FakeCommand(
         command: <String>['xcrun', 'xcodebuild', '-version'],
         stdout: 'Xcode Ultra5000\nBuild version 8E3004b',
@@ -243,8 +247,8 @@ void main() {
 
   testWithoutContext('xcodebuild isInstalled is true when version has expected format', () {
     fakeProcessManager.addCommands(const <FakeCommand>[
-      FakeCommand(command: <String>['which', 'sysctl'], stdout: '/usr/sbin/sysctl'),
-      FakeCommand(command: <String>['sysctl', 'hw.optional.arm64'], stdout: '0'),
+      kWhichSysctlCommand,
+      kx64CheckCommand,
       FakeCommand(
         command: <String>['xcrun', 'xcodebuild', '-version'],
         stdout: 'Xcode 8.3.3\nBuild version 8E3004b',
@@ -263,12 +267,10 @@ void main() {
       processManager: fakeProcessManager,
       analytics: const NoOpAnalytics(),
     );
-    fakeProcessManager.addCommand(
-      const FakeCommand(command: <String>['which', 'sysctl'], stdout: '/usr/sbin/sysctl'),
-    );
-    fakeProcessManager.addCommand(
-      const FakeCommand(command: <String>['sysctl', 'hw.optional.arm64'], stdout: '1'),
-    );
+    fakeProcessManager.addCommands(const <FakeCommand>[
+      kWhichSysctlCommand,
+      kARMCheckCommand,
+    ]);
 
     expect(xcodeProjectInterpreter.xcrunCommand(), <String>['/usr/bin/arch', '-arm64e', 'xcrun']);
     expect(fakeProcessManager, hasNoRemainingExpectations);
@@ -281,7 +283,7 @@ void main() {
 
       fakeProcessManager.addCommands(<FakeCommand>[
         kWhichSysctlCommand,
-        kARMCheckCommand,
+        kx64CheckCommand,
         kFindProcessResolvePackagesCommand,
         kResolvePackagesCommand,
         FakeCommand(
@@ -329,7 +331,7 @@ void main() {
 
       fakeProcessManager.addCommands(<FakeCommand>[
         kWhichSysctlCommand,
-        kARMCheckCommand,
+        kx64CheckCommand,
         kFindProcessResolvePackagesCommand,
         kResolvePackagesCommand,
         FakeCommand(
@@ -377,7 +379,7 @@ void main() {
 
       fakeProcessManager.addCommands(<FakeCommand>[
         kWhichSysctlCommand,
-        kARMCheckCommand,
+        kx64CheckCommand,
         kFindProcessResolvePackagesCommand,
         kResolvePackagesCommand,
         FakeCommand(
@@ -425,7 +427,7 @@ void main() {
       };
       fakeProcessManager.addCommands(<FakeCommand>[
         kWhichSysctlCommand,
-        kARMCheckCommand,
+        kx64CheckCommand,
         kFindProcessResolvePackagesCommand,
         kResolvePackagesCommand,
         FakeCommand(
@@ -473,7 +475,7 @@ void main() {
 
       fakeProcessManager.addCommands(<FakeCommand>[
         kWhichSysctlCommand,
-        kARMCheckCommand,
+        kx64CheckCommand,
         kFindProcessResolvePackagesCommand,
         kResolvePackagesCommand,
         FakeCommand(
@@ -519,7 +521,7 @@ void main() {
 
       fakeProcessManager.addCommands(<FakeCommand>[
         kWhichSysctlCommand,
-        kARMCheckCommand,
+        kx64CheckCommand,
         kFindProcessResolvePackagesCommand,
         kResolvePackagesCommand,
         FakeCommand(
@@ -565,7 +567,7 @@ void main() {
 
       fakeProcessManager.addCommands(<FakeCommand>[
         kWhichSysctlCommand,
-        kARMCheckCommand,
+        kx64CheckCommand,
         const FakeCommand(
           command: <String>[
             'pgrep',
@@ -631,8 +633,8 @@ void main() {
     };
 
     fakeProcessManager.addCommands(const <FakeCommand>[
-      FakeCommand(command: <String>['which', 'sysctl'], stdout: '/usr/sbin/sysctl'),
-      FakeCommand(command: <String>['sysctl', 'hw.optional.arm64'], stdout: '0'),
+      kWhichSysctlCommand,
+      kx64CheckCommand,
       kFindProcessResolvePackagesCommand,
       kResolvePackagesCommand,
       FakeCommand(
@@ -672,7 +674,7 @@ void main() {
       final Directory buildDirectory = fileSystem.directory('build/ios');
       fakeProcessManager.addCommands(const <FakeCommand>[
         kWhichSysctlCommand,
-        kARMCheckCommand,
+        kx64CheckCommand,
         kFindProcessResolvePackagesCommand,
         kResolvePackagesCommand,
         FakeCommand(
@@ -715,7 +717,7 @@ void main() {
 
       fakeProcessManager.addCommands(const <FakeCommand>[
         kWhichSysctlCommand,
-        kARMCheckCommand,
+        kx64CheckCommand,
         kFindProcessResolvePackagesCommand,
         kResolvePackagesCommand,
         FakeCommand(
@@ -760,7 +762,7 @@ void main() {
 
       fakeProcessManager.addCommands(const <FakeCommand>[
         kWhichSysctlCommand,
-        kARMCheckCommand,
+        kx64CheckCommand,
         kFindProcessResolvePackagesCommand,
         kResolvePackagesCommand,
         FakeCommand(
@@ -1427,8 +1429,8 @@ Information about project "Runner":
           final String buildDirectory = fs.path.absolute('build', 'ios');
 
           fakeProcessManager.addCommands(<FakeCommand>[
-            const FakeCommand(command: <String>['which', 'sysctl'], stdout: '/usr/sbin/sysctl'),
-            const FakeCommand(command: <String>['sysctl', 'hw.optional.arm64'], stdout: '1'),
+            kWhichSysctlCommand,
+            kARMCheckCommand,
             FakeCommand(
               command: <String>[
                 '/usr/bin/arch',
@@ -1538,8 +1540,8 @@ PODS:
           final String buildDirectory = fs.path.absolute('build', 'ios');
 
           fakeProcessManager.addCommands(<FakeCommand>[
-            const FakeCommand(command: <String>['which', 'sysctl'], stdout: '/usr/sbin/sysctl'),
-            const FakeCommand(command: <String>['sysctl', 'hw.optional.arm64'], stdout: '1'),
+            kWhichSysctlCommand,
+            kARMCheckCommand,
             FakeCommand(
               command: <String>[
                 '/usr/bin/arch',
@@ -1606,8 +1608,8 @@ Build settings for action build and target good_plugin:
           final String buildDirectory = fs.path.absolute('build', 'ios');
 
           fakeProcessManager.addCommands(<FakeCommand>[
-            const FakeCommand(command: <String>['which', 'sysctl'], stdout: '/usr/sbin/sysctl'),
-            const FakeCommand(command: <String>['sysctl', 'hw.optional.arm64'], stdout: '1'),
+            kWhichSysctlCommand,
+            kARMCheckCommand,
             FakeCommand(
               command: <String>[
                 '/usr/bin/arch',
@@ -1680,8 +1682,8 @@ Build settings for action build and target good_plugin:
           final String buildDirectory = fs.path.absolute('build', 'ios');
 
           fakeProcessManager.addCommands(<FakeCommand>[
-            const FakeCommand(command: <String>['which', 'sysctl'], stdout: '/usr/sbin/sysctl'),
-            const FakeCommand(command: <String>['sysctl', 'hw.optional.arm64'], stdout: '1'),
+            kWhichSysctlCommand,
+            kARMCheckCommand,
             FakeCommand(
               command: <String>[
                 '/usr/bin/arch',
@@ -1764,8 +1766,8 @@ Build settings for action build and target bad_plugin:
           final String buildDirectory = fs.path.absolute('build', 'ios');
 
           fakeProcessManager.addCommands(<FakeCommand>[
-            const FakeCommand(command: <String>['which', 'sysctl'], stdout: '/usr/sbin/sysctl'),
-            const FakeCommand(command: <String>['sysctl', 'hw.optional.arm64'], stdout: '1'),
+            kWhichSysctlCommand,
+            kARMCheckCommand,
             FakeCommand(
               command: <String>[
                 '/usr/bin/arch',
@@ -2511,8 +2513,8 @@ flutter:
       final Directory buildDirectory = fileSystem.directory('$projectPath/build/ios');
       final fakeProcessManager = FakeProcessManager.empty();
       fakeProcessManager.addCommands(<FakeCommand>[
-        const FakeCommand(command: <String>['which', 'sysctl'], stdout: '/usr/sbin/sysctl'),
-        const FakeCommand(command: <String>['sysctl', 'hw.optional.arm64'], stdout: '0'),
+        kWhichSysctlCommand,
+        kx64CheckCommand,
         FakeCommand(
           command: <String>[
             'pgrep',
@@ -2591,8 +2593,8 @@ Xcode is fetching Swift Package Manager dependencies. This may take several minu
     final fakeProcessManager = FakeProcessManager.empty();
 
     fakeProcessManager.addCommands(<FakeCommand>[
-      const FakeCommand(command: <String>['which', 'sysctl'], stdout: '/usr/sbin/sysctl'),
-      const FakeCommand(command: <String>['sysctl', 'hw.optional.arm64'], stdout: '0'),
+      kWhichSysctlCommand,
+      kx64CheckCommand,
       FakeCommand(
         command: <String>[
           'pgrep',
@@ -2649,8 +2651,8 @@ Xcode is fetching Swift Package Manager dependencies. This may take several minu
     final Directory buildDirectory = fileSystem.directory('$projectPath/build/ios');
     final fakeProcessManager = FakeProcessManager.empty();
     fakeProcessManager.addCommands(<FakeCommand>[
-      const FakeCommand(command: <String>['which', 'sysctl'], stdout: '/usr/sbin/sysctl'),
-      const FakeCommand(command: <String>['sysctl', 'hw.optional.arm64'], stdout: '0'),
+      kWhichSysctlCommand,
+      kx64CheckCommand,
       FakeCommand(
         command: <String>[
           'pgrep',
@@ -2722,8 +2724,8 @@ Resolved source packages:
       final fakeProcessManager = FakeProcessManager.empty();
       final commandCompleter = Completer<void>();
       fakeProcessManager.addCommands(<FakeCommand>[
-        const FakeCommand(command: <String>['which', 'sysctl'], stdout: '/usr/sbin/sysctl'),
-        const FakeCommand(command: <String>['sysctl', 'hw.optional.arm64'], stdout: '0'),
+        kWhichSysctlCommand,
+        kx64CheckCommand,
         FakeCommand(
           command: <String>[
             'pgrep',
@@ -2797,8 +2799,8 @@ Resolved source packages:
     final Directory buildDirectory = fileSystem.directory('$projectPath/build/ios');
     final fakeProcessManager = FakeProcessManager.empty();
     fakeProcessManager.addCommands(<FakeCommand>[
-      const FakeCommand(command: <String>['which', 'sysctl'], stdout: '/usr/sbin/sysctl'),
-      const FakeCommand(command: <String>['sysctl', 'hw.optional.arm64'], stdout: '0'),
+      kWhichSysctlCommand,
+      kx64CheckCommand,
       FakeCommand(
         command: <String>[
           'pgrep',
