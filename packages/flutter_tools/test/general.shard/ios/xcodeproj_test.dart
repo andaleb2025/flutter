@@ -267,10 +267,7 @@ void main() {
       processManager: fakeProcessManager,
       analytics: const NoOpAnalytics(),
     );
-    fakeProcessManager.addCommands(const <FakeCommand>[
-      kWhichSysctlCommand,
-      kARMCheckCommand,
-    ]);
+    fakeProcessManager.addCommands(const <FakeCommand>[kWhichSysctlCommand, kARMCheckCommand]);
 
     expect(xcodeProjectInterpreter.xcrunCommand(), <String>['/usr/bin/arch', '-arm64e', 'xcrun']);
     expect(fakeProcessManager, hasNoRemainingExpectations);
