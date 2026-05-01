@@ -218,14 +218,9 @@ class TestCompiler {
 
       final invalidatedRegistrantFiles = <Uri>[];
       if (flutterProject != null) {
-        // Update the generated registrant to use the test target's main.
-        final String mainUriString =
-            buildInfo.packageConfig.toPackageUri(request.mainUri)?.toString() ??
-            request.mainUri.toString();
         await generateMainDartWithPluginRegistrant(
           flutterProject!,
           buildInfo.packageConfig,
-          mainUriString,
           globals.fs.file(request.mainUri),
         );
         invalidatedRegistrantFiles.add(flutterProject!.dartPluginRegistrant.absolute.uri);
