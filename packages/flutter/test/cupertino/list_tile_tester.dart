@@ -10,7 +10,10 @@ import 'package:flutter/widgets.dart';
 class TestListTile extends StatelessWidget {
   const TestListTile({super.key, this.title, this.onTap});
 
+  /// The primary content of the list tile.
   final Widget? title;
+
+  /// Called when the user taps this list tile.
   final VoidCallback? onTap;
 
   @override
