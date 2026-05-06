@@ -3272,6 +3272,13 @@ class SemanticsNode with DiagnosticableTreeMixin {
     owner!._nodes.remove(id);
     owner!._detachedNodes.add(this);
 
+    if (_traversalChildIdentifier case final Object identifier?) {
+      if (owner!._traversalParentNodes[identifier] case final SemanticsNode parentNode?
+          when parentNode.attached && parentNode._isTraversalParent) {
+        owner!._dirtyTraversalParentNodes.add(parentNode);
+      }
+    }
+
     // Clean up the according entry in owner._traversalParentNodes map.
     owner!._traversalParentNodes.removeWhere((Object key, SemanticsNode node) => node == this);
     // Clean up this node from the value set in owner._traversalChildNodes map.
@@ -4835,6 +4842,7 @@ class SemanticsOwner extends ChangeNotifier {
   final Set<SemanticsNode> _dirtyNodes = <SemanticsNode>{};
   final Map<int, SemanticsNode> _nodes = <int, SemanticsNode>{};
   final Set<SemanticsNode> _detachedNodes = <SemanticsNode>{};
+  final Set<SemanticsNode> _dirtyTraversalParentNodes = <SemanticsNode>{};
   final Map<Object, SemanticsNode> _traversalParentNodes = <Object, SemanticsNode>{};
   final Map<Object, Set<SemanticsNode>> _traversalChildNodes = <Object, Set<SemanticsNode>>{};
 
@@ -4849,6 +4857,7 @@ class SemanticsOwner extends ChangeNotifier {
     _dirtyNodes.clear();
     _nodes.clear();
     _detachedNodes.clear();
+    _dirtyTraversalParentNodes.clear();
     _traversalChildNodes.clear();
     _traversalParentNodes.clear();
     super.dispose();
@@ -4918,7 +4927,7 @@ class SemanticsOwner extends ChangeNotifier {
       ]);
     }());
 
-    if (_dirtyNodes.isEmpty) {
+    if (_dirtyNodes.isEmpty && _dirtyTraversalParentNodes.isEmpty) {
       return;
     }
     final customSemanticsActionIds = <int>{};
@@ -4957,6 +4966,10 @@ class SemanticsOwner extends ChangeNotifier {
     final SemanticsUpdateBuilder builder = SemanticsBinding.instance.createSemanticsUpdateBuilder();
 
     final updatedVisitedNodes = <SemanticsNode>[];
+    updatedVisitedNodes.addAll(
+      _dirtyTraversalParentNodes.where((SemanticsNode node) => node.attached),
+    );
+    _dirtyTraversalParentNodes.clear();
 
     for (final node in visitedNodes) {
       final bool isTraversalParent = node._isTraversalParent;
