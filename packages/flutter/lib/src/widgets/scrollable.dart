@@ -1313,7 +1313,7 @@ class _ScrollableSelectionContainerDelegate extends MultiSelectableSelectionCont
     if (!_selectionStartsInScrollable) {
       // If the selection starts outside of the scrollable, selecting across the
       // scrollable boundary will act as selecting the entire content in the
-      // scrollable. This logic move the offset to the 0.0 or infinity to cover
+      // scrollable. This logic moves the offset to the 0.0 or infinity to cover
       // the entire content if the input position is outside of the scrollable.
       if (localPosition.dy < 0 || localPosition.dx < 0) {
         return box.localToGlobal(Offset.zero);
@@ -1506,6 +1506,29 @@ class _ScrollableSelectionContainerDelegate extends MultiSelectableSelectionCont
   }
 
   Rect _dragTargetFromEvent(SelectionEdgeUpdateEvent event) {
+    if (!event.globalPosition.isFinite) {
+      // A parent delegate may forward a non-finite globalPosition from
+      // _inferPositionRelatedToOrigin to signal the drag has moved past the
+      // boundary of its scrollable: positive infinity for past the
+      // bottom-right, negative infinity for past the top-left. Anchor the
+      // drag target just past this scrollable's own boundary on the matching
+      // side so EdgeDraggingAutoScroller scrolls toward the corresponding
+      // scroll extent without NaN propagating through the matrix transform
+      // inside _scroll. Per-axis sign detection covers diagonal mixes; a NaN
+      // component (e.g. from infinity * 0 in the matrix transform) defaults
+      // to the bottom-right side because NaN comparisons return false.
+      final box = state.context.findRenderObject()! as RenderBox;
+      const double overDrag = EdgeDraggingAutoScroller.maxOverDragDistance;
+      final Offset localCenter = Offset(
+        event.globalPosition.dx < 0 ? -overDrag : box.size.width + overDrag,
+        event.globalPosition.dy < 0 ? -overDrag : box.size.height + overDrag,
+      );
+      return Rect.fromCenter(
+        center: box.localToGlobal(localCenter),
+        width: _kDefaultDragTargetSize,
+        height: _kDefaultDragTargetSize,
+      );
+    }
     return Rect.fromCenter(
       center: event.globalPosition,
       width: _kDefaultDragTargetSize,
