@@ -29,6 +29,12 @@ export 'package:flutter/gestures.dart' show HitTestResult;
 // Examples can assume:
 // late BuildContext context;
 
+/// Signature for callbacks passed to
+/// [RendererBinding.addTextureFrameAvailableHandler].
+///
+/// Called with the ID of the texture that has a new frame available.
+typedef TextureFrameAvailableHandler = void Function(int textureId);
+
 /// The glue between the render trees and the Flutter engine.
 ///
 /// The [RendererBinding] manages multiple independent render trees. Each render
@@ -58,12 +64,53 @@ mixin RendererBinding
       ..onMetricsChanged = handleMetricsChanged
       ..onTextScaleFactorChanged = handleTextScaleFactorChanged
       ..onPlatformBrightnessChanged = handlePlatformBrightnessChanged;
+    _initTextureFrameCallback();
     addPersistentFrameCallback(_handlePersistentFrameCallback);
     initMouseTracker();
     if (kIsWeb) {
       addPostFrameCallback(_handleWebFirstFrame, debugLabel: 'RendererBinding.webFirstFrame');
     }
     rootPipelineOwner.attach(_manifold);
+  }
+
+  final List<TextureFrameAvailableHandler> _textureFrameAvailableHandlers =
+      <TextureFrameAvailableHandler>[];
+
+  /// Registers a [handler] to be notified when any texture has a new frame
+  /// available from the engine.
+  ///
+  /// The handler receives the ID of the texture that has a new frame and is
+  /// responsible for checking whether that ID matches the texture it cares
+  /// about.
+  void addTextureFrameAvailableHandler(TextureFrameAvailableHandler handler) {
+    _textureFrameAvailableHandlers.add(handler);
+  }
+
+  /// Unregisters a handler previously added with
+  /// [addTextureFrameAvailableHandler].
+  void removeTextureFrameAvailableHandler(TextureFrameAvailableHandler handler) {
+    _textureFrameAvailableHandlers.remove(handler);
+  }
+
+  void _initTextureFrameCallback() {
+    platformDispatcher.onTextureFrameAvailable = handleTextureFrameAvailable;
+  }
+
+  /// Dispatches a texture-frame-available notification to every registered
+  /// [TextureFrameAvailableHandler].
+  ///
+  /// This is invoked automatically by the binding when the engine reports a
+  /// new texture frame. It is also exposed so tests can simulate that
+  /// notification without going through the engine.
+  ///
+  /// See [dart:ui.PlatformDispatcher.onTextureFrameAvailable].
+  @protected
+  @visibleForTesting
+  void handleTextureFrameAvailable(int textureId) {
+    // Iterate a copy so handlers may add/remove themselves mid-dispatch.
+    for (final handler in List<TextureFrameAvailableHandler>.of(_textureFrameAvailableHandlers)) {
+      handler(textureId);
+    }
   }
 
   /// The current [RendererBinding], if one has been created.
@@ -346,6 +393,9 @@ mixin RendererBinding
     assert(!_viewIdToRenderView.containsKey(viewId));
     _viewIdToRenderView[viewId] = view;
     view.configuration = createViewConfigurationFor(view);
+    // Ensure the view composites at least once in a non-warm-up frame after
+    // being added, so its contents appear even if no descendants are dirty.
+    view.markRequiresCompositing();
   }
 
   /// Removes a [RenderView] previously added with [addRenderView] from the
@@ -642,13 +692,58 @@ mixin RendererBinding
   void drawFrame() {
     rootPipelineOwner.flushLayout();
     rootPipelineOwner.flushCompositingBits();
+
+    final List<RenderView> viewsToComposite = [
+      for (final RenderView renderView in renderViews)
+        if (_needsCompositing(renderView)) renderView,
+    ];
+
     rootPipelineOwner.flushPaint();
     if (sendFramesToEngine) {
-      for (final RenderView renderView in renderViews) {
+      for (final renderView in viewsToComposite) {
         renderView.compositeFrame(); // this sends the bits to the GPU
+      }
+      // Only clear [RenderView.requiresCompositing] if this is not a warm-up
+      // frame. During warm-up the rendering surface may not be ready, so the
+      // composite might not produce visible output; leaving the flag set
+      // ensures the view is re-composited on the first real frame.
+      if (!isWarmUpFrame) {
+        for (final renderView in viewsToComposite) {
+          renderView.clearRequiresCompositing();
+        }
       }
       rootPipelineOwner.flushSemantics(); // this sends the semantics to the OS.
       _firstFrameSent = true;
+    }
+  }
+
+  /// Whether the given [renderView] needs to be composited during this frame.
+  ///
+  /// A view needs compositing if:
+  ///  - It has been prepared (i.e. [RenderView.prepareInitialFrame] was called).
+  ///  - Its [RenderView.requiresCompositing] flag is set (e.g. newly added
+  ///    views or views returning from a paused lifecycle state).
+  ///  - Its [PipelineOwner] has render objects that need painting.
+  bool _needsCompositing(RenderView renderView) {
+    if (!renderView.hasPreparedInitialFrame) {
+      return false;
+    }
+    if (renderView.requiresCompositing) {
+      return true;
+    }
+    return renderView.owner?.needsPaint ?? false;
+  }
+
+  @override
+  void handleAppLifecycleStateChanged(AppLifecycleState state) {
+    final bool framesEnabledBefore = framesEnabled;
+    super.handleAppLifecycleStateChanged(state);
+    // When transitioning from a state where frames were disabled to one where
+    // they are enabled, mark all views for compositing on the next frame.
+    if (!framesEnabledBefore && framesEnabled) {
+      for (final RenderView renderView in renderViews) {
+        renderView.markRequiresCompositing();
+      }
     }
   }
 
@@ -666,6 +761,9 @@ mixin RendererBinding
       if (!kReleaseMode) {
         FlutterTimeline.finishSync();
       }
+    }
+    for (final RenderView renderView in renderViews) {
+      renderView.markRequiresCompositing();
     }
     scheduleWarmUpFrame();
     await endOfFrame;

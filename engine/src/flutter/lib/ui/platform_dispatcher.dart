@@ -52,6 +52,11 @@ typedef HitTestCallback = HitTestResponse Function(HitTestRequest request);
 /// [PlatformDispatcher.onPlatformMessage].
 typedef PlatformMessageResponseCallback = void Function(ByteData? data);
 
+/// Signature for [PlatformDispatcher.onTextureFrameAvailable].
+///
+/// The callback receives the ID of the texture that has a new frame available.
+typedef TextureFrameAvailableCallback = void Function(int textureId);
+
 /// Deprecated. Migrate to [ChannelBuffers.setListener] instead.
 ///
 /// Signature for [PlatformDispatcher.onPlatformMessage].
@@ -637,6 +642,32 @@ class PlatformDispatcher {
 
   @Native<Void Function(Bool)>(symbol: 'PlatformConfigurationNativeApi::SetNeedsReportTimings')
   external static void __nativeSetNeedsReportTimings(bool value);
+
+  /// A callback that is invoked when a texture has a new frame available.
+  ///
+  /// The engine invokes this callback after a platform embedder notifies it
+  /// that a native texture has new content. The mechanism by which embedders
+  /// raise this notification is platform-specific and part of the embedder
+  /// API. The callback receives the ID of the texture that has a new frame.
+  ///
+  /// The framework uses this to mark texture render objects as needing paint
+  /// when their backing texture has new content.
+  ///
+  /// See also:
+  ///
+  ///  * [TextureBox], which uses this to stay updated with texture changes.
+  TextureFrameAvailableCallback? get onTextureFrameAvailable => _onTextureFrameAvailable;
+  TextureFrameAvailableCallback? _onTextureFrameAvailable;
+  Zone _onTextureFrameAvailableZone = Zone.root;
+  set onTextureFrameAvailable(TextureFrameAvailableCallback? callback) {
+    _onTextureFrameAvailable = callback;
+    _onTextureFrameAvailableZone = Zone.current;
+  }
+
+  // Called from the engine, via hooks.dart
+  void _notifyTextureFrameAvailable(int textureId) {
+    _invoke1<int>(onTextureFrameAvailable, _onTextureFrameAvailableZone, textureId);
+  }
 
   // Called from the engine, via hooks.dart
   void _reportTimings(List<int> timings) {
