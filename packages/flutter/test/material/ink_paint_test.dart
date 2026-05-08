@@ -831,6 +831,16 @@ class _InkRippleFactory extends InteractiveInkFeatureFactory {
 /// in this test run.
 final Set<InteractiveInkFeatureFactory> _warmedUpFactories = <InteractiveInkFeatureFactory>{};
 
+/// The real-world delay duration used to yield execution to the engine for
+/// asynchronous shader compilation.
+///
+/// Shaders are compiled asynchronously on a background thread in the engine,
+/// which operates outside the control of the virtualized [WidgetTester] clock.
+/// Since the engine/framework have no mechanism exposing [Future] that
+/// completes when a fragment program finishes compiling, we use a best-guess
+/// real-world delay of 50 milliseconds.
+const Duration _kShaderWarmUpDelay = Duration(milliseconds: 50);
+
 /// Warms up fragment shaders for a given [splashFactory] before running golden
 /// tests.
 ///
@@ -860,7 +870,7 @@ Future<void> _warmUpShader(WidgetTester tester, InteractiveInkFeatureFactory spl
   // Yield to the real-world event loop to allow asynchronous shader compilation
   // to complete.
   await tester.runAsync(() async {
-    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await Future<void>.delayed(_kShaderWarmUpDelay);
   });
   await tester.pumpAndSettle();
   _warmedUpFactories.add(splashFactory);
