@@ -855,5 +855,141 @@ TEST_F(WindowManagerTest, PopupWindowUpdatesPositionOnViewSizeChange) {
   EXPECT_NE(initial_rect.top, new_rect.top);
 }
 
+TEST_F(WindowManagerTest, UpdateTooltipPositionWithNullHandleDoesNotCrash) {
+  IsolateScope isolate_scope(isolate());
+
+  InternalFlutterWindows_WindowManager_UpdateTooltipPosition(nullptr);
+}
+
+TEST_F(WindowManagerTest, UpdatePopupPositionWithNullHandleDoesNotCrash) {
+  IsolateScope isolate_scope(isolate());
+
+  InternalFlutterWindows_WindowManager_UpdatePopupPosition(nullptr);
+}
+
+TEST_F(WindowManagerTest,
+       UpdateTooltipPositionWithNonFlutterHandleDoesNotCrash) {
+  IsolateScope isolate_scope(isolate());
+
+  // A handle that is valid but not a Flutter HostWindow (e.g., the desktop
+  // window) causes GetThisFromHandle to return nullptr because the class name
+  // does not match. The call must not dereference the null result.
+  InternalFlutterWindows_WindowManager_UpdateTooltipPosition(
+      GetDesktopWindow());
+}
+
+TEST_F(WindowManagerTest, UpdatePopupPositionWithNonFlutterHandleDoesNotCrash) {
+  IsolateScope isolate_scope(isolate());
+
+  // A handle that is valid but not a Flutter HostWindow (e.g., the desktop
+  // window) causes GetThisFromHandle to return nullptr because the class name
+  // does not match. The call must not dereference the null result.
+  InternalFlutterWindows_WindowManager_UpdatePopupPosition(GetDesktopWindow());
+}
+
+// Reproduces the engine-shutdown race: WindowManager::OnEngineShutdown clears
+// on_message_ and destroys the HostWindows, but no per-view WM_DESTROY
+// round-trip reaches the Dart isolate, so PopupWindowControllerWin32._destroyed
+// stays false.
+TEST_F(WindowManagerTest, UpdatePopupPositionAfterEngineShutdownDoesNotCrash) {
+  HWND popup_window_handle = nullptr;
+  {
+    IsolateScope isolate_scope(isolate());
+
+    const int64_t parent_view_id =
+        InternalFlutterWindows_WindowManager_CreateRegularWindow(
+            engine_id(), regular_creation_request());
+    const HWND parent_window_handle =
+        InternalFlutterWindows_WindowManager_GetTopLevelWindowHandle(
+            engine_id(), parent_view_id);
+
+    auto position_callback = [](const WindowSize& child_size,
+                                const WindowRect& parent_rect,
+                                const WindowRect& output_rect) -> WindowRect* {
+      WindowRect* rect = static_cast<WindowRect*>(malloc(sizeof(WindowRect)));
+      rect->left = parent_rect.left + 10;
+      rect->top = parent_rect.top + 10;
+      rect->width = child_size.width;
+      rect->height = child_size.height;
+      return rect;
+    };
+
+    PopupWindowCreationRequest creation_request{
+        .preferred_constraints = {.has_view_constraints = true,
+                                  .view_min_width = 100,
+                                  .view_min_height = 50,
+                                  .view_max_width = 300,
+                                  .view_max_height = 200},
+        .parent = parent_window_handle,
+        .get_position_callback = position_callback};
+
+    const int64_t popup_view_id =
+        InternalFlutterWindows_WindowManager_CreatePopupWindow(
+            engine_id(), &creation_request);
+    popup_window_handle =
+        InternalFlutterWindows_WindowManager_GetTopLevelWindowHandle(
+            engine_id(), popup_view_id);
+    ASSERT_NE(popup_window_handle, nullptr);
+
+    // Simulate engine shutdown: clears on_message_ and destroys all active
+    // HostWindows. The Dart side never observes a per-view WM_DESTROY here.
+    engine()->window_manager()->OnEngineShutdown();
+  }
+
+  // Pending Dart callback fires with the now-stale popup handle.
+  InternalFlutterWindows_WindowManager_UpdatePopupPosition(popup_window_handle);
+}
+
+// Same race as above, on the tooltip path.
+// TooltipWindowControllerWin32.updatePosition does not even check _destroyed,
+// so a stale handle reaches the FFI boundary unconditionally on shutdown.
+TEST_F(WindowManagerTest,
+       UpdateTooltipPositionAfterEngineShutdownDoesNotCrash) {
+  HWND tooltip_window_handle = nullptr;
+  {
+    IsolateScope isolate_scope(isolate());
+
+    const int64_t parent_view_id =
+        InternalFlutterWindows_WindowManager_CreateRegularWindow(
+            engine_id(), regular_creation_request());
+    const HWND parent_window_handle =
+        InternalFlutterWindows_WindowManager_GetTopLevelWindowHandle(
+            engine_id(), parent_view_id);
+
+    auto position_callback = [](const WindowSize& child_size,
+                                const WindowRect& parent_rect,
+                                const WindowRect& output_rect) -> WindowRect* {
+      WindowRect* rect = static_cast<WindowRect*>(malloc(sizeof(WindowRect)));
+      rect->left = parent_rect.left + 10;
+      rect->top = parent_rect.top + 10;
+      rect->width = child_size.width;
+      rect->height = child_size.height;
+      return rect;
+    };
+
+    TooltipWindowCreationRequest creation_request{
+        .preferred_constraints = {.has_view_constraints = true,
+                                  .view_min_width = 100,
+                                  .view_min_height = 50,
+                                  .view_max_width = 300,
+                                  .view_max_height = 200},
+        .parent = parent_window_handle,
+        .get_position_callback = position_callback};
+
+    const int64_t tooltip_view_id =
+        InternalFlutterWindows_WindowManager_CreateTooltipWindow(
+            engine_id(), &creation_request);
+    tooltip_window_handle =
+        InternalFlutterWindows_WindowManager_GetTopLevelWindowHandle(
+            engine_id(), tooltip_view_id);
+    ASSERT_NE(tooltip_window_handle, nullptr);
+
+    engine()->window_manager()->OnEngineShutdown();
+  }
+
+  InternalFlutterWindows_WindowManager_UpdateTooltipPosition(
+      tooltip_window_handle);
+}
+
 }  // namespace testing
 }  // namespace flutter
